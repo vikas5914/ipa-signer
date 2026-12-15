@@ -65,7 +65,7 @@ function appMonogram(name: string): string {
   return (words[0] ?? name.trim()).slice(0, 2).toUpperCase() || "IP";
 }
 
-const FRAMES_SVG = `<svg class="mark" viewBox="0 0 48 48" width="38" height="38" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" d="M24 2.5 42.62 13.25 29.71 34.45M42.62 13.25 42.62 34.75 17.81 34.17M42.62 34.75 24 45.5 12.09 23.72M24 45.5 5.38 34.75 18.29 13.55M5.38 34.75 5.38 13.25 30.19 13.83M5.38 13.25 24 2.5 35.91 24.28"/></svg>`;
+const FRAMES_SVG = `<svg class="mark" viewBox="0 0 48 48" width="32" height="32" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" d="M24 2.5 42.62 13.25 29.71 34.45M42.62 13.25 42.62 34.75 17.81 34.17M42.62 34.75 24 45.5 12.09 23.72M24 45.5 5.38 34.75 18.29 13.55M5.38 34.75 5.38 13.25 30.19 13.83M5.38 13.25 24 2.5 35.91 24.28"/></svg>`;
 
 const ARROW_OUT_SVG = `<svg class="linkout" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg>`;
 
@@ -88,8 +88,8 @@ const STYLES = `
   --radius: 4px;
   --target: 44px;
   --ease: 180ms cubic-bezier(0.17, 0.7, 0.2, 1);
-  --width: 64rem;
-  --gutter: clamp(1.25rem, 4vw, 3.5rem);
+  --width: 58rem;
+  --gutter: clamp(1rem, 3.5vw, 2.5rem);
 }
 
 * { box-sizing: border-box; }
@@ -97,6 +97,7 @@ const STYLES = `
 html {
   background: var(--bg);
   scroll-behavior: smooth;
+  overflow-x: clip;
 }
 
 body {
@@ -106,8 +107,9 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font: 400 1.0625rem / 1.55 var(--sans);
+  font: 400 0.9375rem / 1.45 var(--sans);
   letter-spacing: 0.005em;
+  overflow-x: clip;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -156,20 +158,22 @@ input:focus-visible {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1.25rem;
-  padding-block: 1.75rem;
+  gap: 0.75rem;
+  padding-block: 0.9rem;
 }
 
 .brand {
   display: inline-flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: 0.6rem;
+  min-width: 0;
   min-height: var(--target);
-  font: 600 1.25rem / 1 var(--display);
+  font: 600 1.1rem / 1 var(--display);
   letter-spacing: -0.025em;
 }
 
 .brand .mark {
+  flex: none;
   color: var(--text);
   transition: transform var(--ease);
 }
@@ -180,18 +184,18 @@ input:focus-visible {
 
 .mast nav {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem 1.5rem;
-  font-size: 0.9375rem;
+  gap: 0.25rem 1.15rem;
+  font-size: 0.875rem;
 }
 
 .mast nav a {
   display: inline-flex;
   align-items: center;
-  gap: 0.25rem;
+  gap: 0.2rem;
   min-height: var(--target);
   color: var(--text-muted);
+  white-space: nowrap;
   transition: color var(--ease);
 }
 
@@ -200,7 +204,7 @@ input:focus-visible {
 }
 
 .nav-action {
-  padding-inline: 0.95rem;
+  padding-inline: 0.85rem;
   border-radius: var(--radius);
   background: var(--surface);
   color: var(--text) !important;
@@ -217,7 +221,7 @@ input:focus-visible {
   align-items: center;
   justify-content: center;
   min-height: var(--target);
-  padding: 0 0.95rem;
+  padding: 0 0.85rem;
   border: 0;
   border-radius: var(--radius);
   background: var(--surface);
@@ -238,22 +242,21 @@ main {
 }
 
 .hero {
-  padding-top: clamp(2rem, 6vw, 4.5rem);
-  padding-bottom: clamp(2.5rem, 6vw, 4.5rem);
+  padding-top: 0.65rem;
+  padding-bottom: 1.5rem;
 }
 
 .hero h1 {
   margin: 0;
-  font: 600 clamp(2.25rem, 6vw, 4rem) / 1.08 var(--display);
-  letter-spacing: -0.04em;
+  font: 600 clamp(1.6rem, 3.6vw, 2.5rem) / 1.12 var(--display);
+  letter-spacing: -0.035em;
   text-wrap: balance;
 }
 
 .framed {
   position: relative;
   display: inline-block;
-  padding: 0.08em 0.24em 0.04em;
-  margin-inline: -0.04em;
+  padding: 0.06em 0.22em 0.04em;
   color: var(--text);
 }
 
@@ -261,8 +264,8 @@ main {
 .framed::after {
   content: "";
   position: absolute;
-  width: 0.34em;
-  height: 0.34em;
+  width: 0.32em;
+  height: 0.32em;
   border-color: var(--accent);
   border-style: solid;
   pointer-events: none;
@@ -271,27 +274,27 @@ main {
 .framed::before {
   top: 0;
   left: 0;
-  border-width: 2.5px 0 0 2.5px;
+  border-width: 2px 0 0 2px;
 }
 
 .framed::after {
   right: 0;
   bottom: 0;
-  border-width: 0 2.5px 2.5px 0;
+  border-width: 0 2px 2px 0;
 }
 
 .hero p {
-  margin: 1.5rem 0 0;
+  margin: 0.6rem 0 0;
   max-width: 58ch;
   color: var(--text-muted);
-  font-size: clamp(1rem, 0.95rem + 0.3vw, 1.125rem);
-  line-height: 1.6;
+  font-size: 0.9375rem;
+  line-height: 1.5;
 }
 
 /* Surface band for builds */
 .band {
   background: var(--surface);
-  padding-block: clamp(2.5rem, 5vw, 4rem);
+  padding-block: 1.5rem;
 }
 
 .band-head {
@@ -299,26 +302,26 @@ main {
   flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
-  gap: 0.5rem 1.5rem;
-  margin-bottom: 1.75rem;
+  gap: 0.25rem 1rem;
+  margin-bottom: 0.85rem;
 }
 
 .band-head h2 {
   margin: 0;
-  font: 600 clamp(1.625rem, 1.3rem + 1.1vw, 2.25rem) / 1.15 var(--display);
+  font: 600 clamp(1.2rem, 1.05rem + 0.6vw, 1.5rem) / 1.2 var(--display);
   letter-spacing: -0.025em;
 }
 
 .band-summary {
   margin: 0;
   color: var(--text-muted);
-  font-size: 0.9375rem;
+  font-size: 0.875rem;
 }
 
 .app-list {
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
+  gap: 0.25rem;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -328,9 +331,8 @@ main {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 1.25rem 2rem;
-  padding: 1.25rem 1.25rem;
-  margin-inline: -1.25rem;
+  gap: 0.75rem 1.25rem;
+  padding: 0.8rem 0.85rem;
   border-radius: var(--radius);
   transition: background-color var(--ease);
 }
@@ -341,8 +343,8 @@ main {
 
 .app-info {
   display: flex;
-  align-items: flex-start;
-  gap: 1.125rem;
+  align-items: center;
+  gap: 0.9rem;
   min-width: 0;
 }
 
@@ -351,12 +353,12 @@ main {
   flex: none;
   display: grid;
   place-items: center;
-  width: 3rem;
-  height: 3rem;
+  width: 2.5rem;
+  height: 2.5rem;
   border-radius: var(--radius);
   background: var(--bg);
   color: var(--text);
-  font: 600 1.05rem / 1 var(--display);
+  font: 600 0.95rem / 1 var(--display);
   letter-spacing: -0.03em;
 }
 
@@ -364,8 +366,8 @@ main {
 .app-icon::after {
   content: "";
   position: absolute;
-  width: 7px;
-  height: 7px;
+  width: 6px;
+  height: 6px;
   border-color: var(--accent);
   border-style: solid;
   opacity: 0.55;
@@ -373,14 +375,14 @@ main {
 }
 
 .app-icon::before {
-  top: 4px;
-  left: 4px;
+  top: 3px;
+  left: 3px;
   border-width: 1.5px 0 0 1.5px;
 }
 
 .app-icon::after {
-  right: 4px;
-  bottom: 4px;
+  right: 3px;
+  bottom: 3px;
   border-width: 0 1.5px 1.5px 0;
 }
 
@@ -395,45 +397,45 @@ main {
 
 .app-name {
   margin: 0;
-  font: 600 clamp(1.25rem, 1.1rem + 0.45vw, 1.5rem) / 1.2 var(--display);
-  letter-spacing: -0.025em;
+  font: 600 1.125rem / 1.2 var(--display);
+  letter-spacing: -0.02em;
 }
 
 .app-meta {
-  margin: 0.35rem 0 0;
+  margin: 0.2rem 0 0;
   color: var(--text-muted);
-  font-size: 0.9375rem;
-  line-height: 1.45;
+  font-size: 0.875rem;
+  line-height: 1.4;
 }
 
 .app-bundle {
-  margin: 0.25rem 0 0;
+  margin: 0.1rem 0 0;
   color: var(--text-muted);
-  font: 400 0.84rem / 1.4 var(--mono);
+  font: 400 0.78rem / 1.35 var(--mono);
   letter-spacing: 0;
   word-break: break-all;
-  opacity: 0.82;
+  opacity: 0.8;
 }
 
 .app-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.75rem;
+  gap: 0.5rem;
 }
 
 .action {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.5rem;
+  gap: 0.4rem;
   min-height: var(--target);
-  padding: 0 1.25rem;
+  padding: 0 1.1rem;
   border: 0;
   border-radius: var(--radius);
   background: var(--accent);
   color: var(--bg);
-  font: 600 0.9375rem / 1 var(--sans);
+  font: 600 0.9rem / 1 var(--sans);
   cursor: pointer;
   white-space: nowrap;
   transition: opacity var(--ease), transform var(--ease);
@@ -452,10 +454,10 @@ main {
   align-items: center;
   justify-content: center;
   min-height: var(--target);
-  padding: 0 0.85rem;
+  padding: 0 0.7rem;
   border-radius: var(--radius);
   color: var(--text);
-  font-size: 0.9375rem;
+  font-size: 0.875rem;
   text-decoration: underline;
   text-decoration-color: var(--line);
   text-underline-offset: 4px;
@@ -470,7 +472,7 @@ main {
 
 /* Previous builds disclosure */
 .older {
-  margin-top: 2rem;
+  margin-top: 0.9rem;
 }
 
 .older summary {
@@ -479,7 +481,7 @@ main {
   gap: 0.5rem;
   min-height: var(--target);
   color: var(--text-muted);
-  font-size: 0.9375rem;
+  font-size: 0.875rem;
   cursor: pointer;
   list-style: none;
 }
@@ -492,12 +494,12 @@ main {
   content: "+";
   display: inline-grid;
   place-items: center;
-  width: 1.25rem;
-  height: 1.25rem;
+  width: 1.2rem;
+  height: 1.2rem;
   border-radius: var(--radius);
   background: var(--bg);
   color: var(--accent);
-  font: 600 0.95rem / 1 var(--mono);
+  font: 600 0.9rem / 1 var(--mono);
 }
 
 .older[open] summary::before {
@@ -505,51 +507,64 @@ main {
 }
 
 .older .app-list {
-  margin-top: 0.75rem;
+  margin-top: 0.4rem;
 }
 
-/* Feed note band */
+/* Compact feed bar */
 .details-section {
-  padding-block: clamp(2.5rem, 5vw, 4rem);
+  padding-top: 1.25rem;
+  padding-bottom: 0.5rem;
 }
 
 .note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.25rem;
   background: var(--surface);
   border-radius: var(--radius);
-  padding: clamp(1.35rem, 3vw, 2rem);
+  padding: 0.85rem 1rem;
+}
+
+.note-copy {
+  min-width: 0;
 }
 
 .note h2 {
   margin: 0;
-  font: 600 1.25rem / 1.25 var(--display);
-  letter-spacing: -0.025em;
+  font: 600 0.95rem / 1.25 var(--display);
+  letter-spacing: -0.02em;
 }
 
 .note p {
-  margin: 0.6rem 0 0;
+  margin: 0.15rem 0 0;
   color: var(--text-muted);
-  font-size: 0.9375rem;
-  max-width: 62ch;
+  font-size: 0.825rem;
 }
 
 .feed-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.75rem;
-  margin-top: 1.15rem;
+  gap: 0.5rem;
+  flex: 1 1 20rem;
+  max-width: 100%;
+  min-width: 0;
 }
 
 .feed-url {
-  flex: 1 1 18rem;
+  flex: 1 1 12rem;
   min-width: 0;
-  padding: 0.7rem 0.9rem;
+  max-width: 100%;
+  padding: 0.65rem 0.75rem;
   border-radius: var(--radius);
   background: var(--bg);
   color: var(--text);
-  font: 400 0.875rem / 1.4 var(--mono);
+  font: 400 0.8125rem / 1.35 var(--mono);
   letter-spacing: 0;
-  overflow-x: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
@@ -558,12 +573,12 @@ main {
   align-items: center;
   justify-content: center;
   min-height: var(--target);
-  padding: 0 1.1rem;
+  padding: 0 0.95rem;
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: transparent;
   color: var(--text);
-  font: 500 0.9375rem / 1 var(--sans);
+  font: 500 0.875rem / 1 var(--sans);
   cursor: pointer;
   white-space: nowrap;
   transition: background-color var(--ease), border-color var(--ease);
@@ -577,40 +592,40 @@ main {
 .empty-state {
   margin: 0;
   color: var(--text-muted);
-  font-size: 1rem;
+  font-size: 0.9375rem;
   max-width: 60ch;
 }
 
 /* Login view */
 .login-shell {
-  padding-block: clamp(2.5rem, 8vw, 5rem);
+  padding-block: 2rem;
 }
 
 .login-box {
-  max-width: 28rem;
+  max-width: 26rem;
   background: var(--surface);
   border-radius: var(--radius);
-  padding: clamp(1.5rem, 4vw, 2.25rem);
+  padding: 1.5rem;
 }
 
 .login-box h1 {
   margin: 0;
-  font: 600 1.75rem / 1.15 var(--display);
+  font: 600 1.5rem / 1.15 var(--display);
   letter-spacing: -0.025em;
 }
 
 .login-box p {
-  margin: 0.65rem 0 1.5rem;
+  margin: 0.5rem 0 1.15rem;
   color: var(--text-muted);
-  font-size: 0.9375rem;
+  font-size: 0.9rem;
 }
 
 .field {
   display: block;
   width: 100%;
   min-height: var(--target);
-  padding: 0.7rem 0.9rem;
-  margin-bottom: 1rem;
+  padding: 0.65rem 0.85rem;
+  margin-bottom: 0.85rem;
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--bg);
@@ -623,19 +638,19 @@ main {
 }
 
 .error-msg {
-  margin: 0 0 1rem;
-  padding: 0.75rem 0.9rem;
+  margin: 0 0 0.85rem;
+  padding: 0.65rem 0.85rem;
   border-radius: var(--radius);
   background: var(--bg);
   color: #fca5a5;
-  font-size: 0.9rem;
+  font-size: 0.875rem;
 }
 
 /* Footer */
 .foot {
-  padding-block: 2rem 3rem;
+  padding-block: 1rem 1.35rem;
   color: var(--text-muted);
-  font-size: 0.875rem;
+  font-size: 0.825rem;
 }
 
 .foot-inner {
@@ -643,13 +658,13 @@ main {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem 1.5rem;
+  gap: 0.25rem 1rem;
 }
 
 .foot-links {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem 1.25rem;
+  gap: 0 1rem;
 }
 
 .foot a {
@@ -667,18 +682,21 @@ main {
 
 @media (max-width: 44rem) {
   .mast {
-    padding-block: 1.25rem;
+    padding-block: 0.65rem;
   }
 
   .brand span {
-    font-size: 1.05rem;
+    font-size: 0.98rem;
+  }
+
+  .mast .ext-site {
+    display: none;
   }
 
   .app-row {
     grid-template-columns: 1fr;
-    padding: 1.1rem 0.85rem;
-    margin-inline: -0.85rem;
-    gap: 1rem;
+    padding: 0.75rem 0.65rem;
+    gap: 0.65rem;
   }
 
   .app-actions {
@@ -687,6 +705,10 @@ main {
 
   .app-actions .action {
     flex: 1 1 auto;
+  }
+
+  .feed-row {
+    flex-basis: 100%;
   }
 }
 
@@ -726,7 +748,7 @@ function renderHeader(ctx: PageContext): string {
     <span>${escapeHtml(host)}</span>
   </a>
   <nav aria-label="Main">
-    <a href="https://kapadiya.net" target="_blank" rel="noopener">kapadiya.net${ARROW_OUT_SVG}</a>
+    <a class="ext-site" href="https://kapadiya.net" target="_blank" rel="noopener">kapadiya.net${ARROW_OUT_SVG}</a>
     <a href="/repo.json">Feed</a>
     <a class="nav-action" href="${escapeHtml(ctx.repoUrl)}" target="_blank" rel="noopener">GitHub${ARROW_OUT_SVG}</a>
     ${
@@ -864,7 +886,7 @@ ${renderHead(title)}
   <main id="main-content">
     <section class="hero wrap">
       <h1>Signed iOS builds, <span class="framed">ready to install</span></h1>
-      <p>I sign these apps automatically from their official releases. Open this page in Safari on iPhone, tap Install on iPhone, and accept the iOS prompt.</p>
+      <p>Open in Safari on iPhone, tap Install on iPhone, and accept the iOS prompt.</p>
     </section>
 
     <section class="band" aria-labelledby="builds-heading">
@@ -880,8 +902,10 @@ ${renderHead(title)}
 
     <section class="details-section wrap" aria-labelledby="feed-heading">
       <div class="note">
-        <h2 id="feed-heading">Use with Feather or AltStore</h2>
-        <p>Copy this feed URL if you prefer installing or updating these signed builds inside Feather or AltStore.</p>
+        <div class="note-copy">
+          <h2 id="feed-heading">Feather or AltStore feed</h2>
+          <p>Add this URL to install from Feather or AltStore.</p>
+        </div>
         <div class="feed-row">
           <code class="feed-url" id="feed-url">${escapeHtml(feedUrl)}</code>
           <button class="copy-btn" type="button" data-copy-target="feed-url">Copy URL</button>
