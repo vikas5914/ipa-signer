@@ -6,6 +6,7 @@ export interface SigningCredentials {
   p12Path: string;
   provisionPath: string;
   password: string;
+  passwordSource?: string;
   cleanup: () => Promise<void>;
 }
 
@@ -92,12 +93,14 @@ export async function extractCertZip(
     }
 
     let password = explicitPassword ?? "";
+    let passwordSource: string | undefined;
     if (!password) {
       const passwordFile = files.find((file) =>
         /(^|\/)(pass(word)?|cert[-_]?pass)\.txt$/i.test(file),
       );
       if (passwordFile) {
         password = (await readFile(passwordFile, "utf8")).trim();
+        passwordSource = passwordFile.split("/").pop();
       }
     }
 
@@ -105,6 +108,7 @@ export async function extractCertZip(
       p12Path,
       provisionPath,
       password,
+      passwordSource,
       cleanup: async () => {
         await rm(workDir, { recursive: true, force: true });
       },
