@@ -143,10 +143,42 @@ async function toSignedReleaseInfo(
   };
 }
 
+interface PublicCatalogDocument {
+  updatedAt?: string;
+  releases?: SignedReleaseInfo[];
+}
+
+async function fetchPublicCatalog(
+  env: WorkerEnv,
+  fetchImpl: typeof fetch,
+): Promise<SignedReleaseInfo[]> {
+  // Reading from github.com release downloads avoids api.github.com's unauthenticated IP rate limit.
+  const url = `https://github.com/${env.GITHUB_OWNER}/${env.GITHUB_REPO}/releases/download/catalog/catalog.json`;
+  const response = await fetchImpl(url, {
+    headers: { "User-Agent": "ipa-signer-worker" },
+    redirect: "follow",
+  });
+  if (response.status === 404) {
+    return [];
+  }
+  if (!response.ok) {
+    throw new Error(`Public catalog lookup failed (${response.status})`);
+  }
+  const doc = (await response.json()) as PublicCatalogDocument;
+  const releases = Array.isArray(doc.releases) ? doc.releases : [];
+  return releases.sort(
+    (a, b) => new Date(b.signedAt).getTime() - new Date(a.signedAt).getTime(),
+  );
+}
+
 export async function listSignedReleases(
   env: WorkerEnv,
   fetchImpl: typeof fetch = fetch,
 ): Promise<SignedReleaseInfo[]> {
+  if (!env.GITHUB_TOKEN && !shouldIncludeDrafts(env)) {
+    return fetchPublicCatalog(env, fetchImpl);
+  }
+
   const url = `https://api.github.com/repos/${env.GITHUB_OWNER}/${env.GITHUB_REPO}/releases?per_page=30`;
   const response = await fetchImpl(url, { headers: githubHeaders(env) });
   if (!response.ok) {
@@ -155,7 +187,9 @@ export async function listSignedReleases(
 
   const releases = (await response.json()) as GitHubRelease[];
   const includeDrafts = shouldIncludeDrafts(env);
-  const filtered = releases.filter((release) => includeDrafts || !release.draft);
+  const filtered = releases.filter(
+    (release) => release.tag_name !== "catalog" && (includeDrafts || !release.draft),
+  );
 
   const resolved = await Promise.all(
     filtered.map((release) => toSignedReleaseInfo(env, release, fetchImpl)),
@@ -170,6 +204,11 @@ export async function getSignedReleaseById(
   releaseId: number,
   fetchImpl: typeof fetch = fetch,
 ): Promise<SignedReleaseInfo | null> {
+  if (!env.GITHUB_TOKEN && !shouldIncludeDrafts(env)) {
+    const releases = await fetchPublicCatalog(env, fetchImpl);
+    return releases.find((item) => item.releaseId === releaseId) ?? null;
+  }
+
   const url = `https://api.github.com/repos/${env.GITHUB_OWNER}/${env.GITHUB_REPO}/releases/${releaseId}`;
   const response = await fetchImpl(url, { headers: githubHeaders(env) });
   if (response.status === 404) return null;

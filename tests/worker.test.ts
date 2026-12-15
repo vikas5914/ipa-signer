@@ -152,69 +152,30 @@ describe("manifest plist builder", () => {
 });
 
 describe("Cloudflare Worker OTA flow", () => {
-  test("serves public releases directly with zero Worker secrets when INCLUDE_DRAFTS is false", async () => {
+  test("serves public releases directly from catalog.json with zero Worker secrets when INCLUDE_DRAFTS is false", async () => {
     const publicFetch = (async (input: RequestInfo | URL) => {
       const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
-      if (url.endsWith("/releases?per_page=30")) {
-        return Response.json([
-          {
-            id: 77,
-            tag_name: "demo-v3.0.0",
-            name: "Demo App 3.0.0",
-            draft: false,
-            created_at: "2026-12-15T12:00:00Z",
-            published_at: "2026-12-15T12:00:00Z",
-            assets: [
-              {
-                id: 2001,
-                name: "demo-3.0.0-signed.ipa",
-                size: 12_000_000,
-                browser_download_url: "https://github.com/vikas5914/ipa-signer/releases/download/demo-v3.0.0/demo-3.0.0-signed.ipa",
-              },
-              {
-                id: 2002,
-                name: "metadata.json",
-                size: 200,
-                browser_download_url: "https://github.com/vikas5914/ipa-signer/releases/download/demo-v3.0.0/metadata.json",
-              },
-            ],
-          },
-        ]);
-      }
-      if (url.endsWith("/releases/77")) {
+      if (url === "https://github.com/vikas5914/ipa-signer/releases/download/catalog/catalog.json") {
         return Response.json({
-          id: 77,
-          tag_name: "demo-v3.0.0",
-          name: "Demo App 3.0.0",
-          draft: false,
-          created_at: "2026-12-15T12:00:00Z",
-          published_at: "2026-12-15T12:00:00Z",
-          assets: [
+          updatedAt: "2026-12-15T12:00:00Z",
+          releases: [
             {
-              id: 2001,
-              name: "demo-3.0.0-signed.ipa",
-              size: 12_000_000,
-              browser_download_url: "https://github.com/vikas5914/ipa-signer/releases/download/demo-v3.0.0/demo-3.0.0-signed.ipa",
-            },
-            {
-              id: 2002,
-              name: "metadata.json",
-              size: 200,
-              browser_download_url: "https://github.com/vikas5914/ipa-signer/releases/download/demo-v3.0.0/metadata.json",
+              releaseId: 77,
+              tag: "demo-v3.0.0",
+              draft: false,
+              appId: "demo",
+              name: "Demo App",
+              version: "3.0.0",
+              bundleId: "com.example.demo",
+              bundleVersion: "300",
+              ipaAssetId: 2001,
+              ipaDownloadUrl:
+                "https://github.com/vikas5914/ipa-signer/releases/download/demo-v3.0.0/demo-3.0.0-signed.ipa",
+              ipaFileName: "demo-3.0.0-signed.ipa",
+              ipaSizeBytes: 12_000_000,
+              signedAt: "2026-12-15T12:00:00Z",
             },
           ],
-        });
-      }
-      if (url.endsWith("/metadata.json")) {
-        return Response.json({
-          id: "demo",
-          name: "Demo App",
-          version: "3.0.0",
-          bundleId: "com.example.demo",
-          bundleVersion: "300",
-          ipaFileName: "demo-3.0.0-signed.ipa",
-          ipaSizeBytes: 12_000_000,
-          signedAt: "2026-12-15T12:00:00Z",
         });
       }
       return new Response("Not Found", { status: 404 });
@@ -251,6 +212,19 @@ describe("Cloudflare Worker OTA flow", () => {
     expect(parsedFeed.apps[0]!.downloadURL).toBe(
       "https://github.com/vikas5914/ipa-signer/releases/download/demo-v3.0.0/demo-3.0.0-signed.ipa",
     );
+  });
+
+  test("renders empty state cleanly when catalog.json does not exist yet (404)", async () => {
+    const emptyFetch = (async () => new Response("Not Found", { status: 404 })) as unknown as typeof fetch;
+    const handle = createWorkerHandler(emptyFetch);
+    const openEnv: WorkerEnv = {
+      GITHUB_OWNER: "vikas5914",
+      GITHUB_REPO: "ipa-signer",
+      INCLUDE_DRAFTS: "false",
+    };
+    const home = await handle(new Request("https://ipa.example.workers.dev/"), openEnv);
+    expect(home.status).toBe(200);
+    expect(await home.text()).toContain("No signed IPA releases exist yet");
   });
 
   test("fails closed with 503 when INCLUDE_DRAFTS is true without ACCESS_KEY or SIGNING_SECRET", async () => {

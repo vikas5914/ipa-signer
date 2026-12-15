@@ -6,12 +6,39 @@ import { AppsConfigSchema, type AppEntry, type ReleaseMetadata } from "./lib/con
 import { readIpaInfoPlist } from "./lib/plist.ts";
 import { buildReleaseTag, resolveUpstreamIpa } from "./lib/sources.ts";
 
+interface GitHubReleaseAsset {
+  id: number;
+  name: string;
+  size: number;
+  browser_download_url: string;
+}
+
 interface GitHubReleaseRecord {
   id: number;
   tag_name: string;
+  name: string | null;
   draft: boolean;
   created_at: string;
+  published_at: string | null;
   upload_url: string;
+  assets: GitHubReleaseAsset[];
+}
+
+interface CatalogEntry {
+  releaseId: number;
+  tag: string;
+  draft: boolean;
+  appId: string;
+  name: string;
+  version: string;
+  bundleId: string;
+  bundleVersion: string;
+  ipaAssetId: number;
+  ipaDownloadUrl: string;
+  ipaFileName: string;
+  ipaSizeBytes: number;
+  signedAt: string;
+  upstreamUrl?: string;
 }
 
 async function githubApi<T>(
@@ -211,6 +238,90 @@ async function pruneOldReleases(
   }
 }
 
+async function updatePublicCatalog(repo: string, token: string): Promise<void> {
+  const all = await listRepoReleases(repo, token);
+  const appReleases = all.filter((release) => !release.draft && release.tag_name !== "catalog");
+  const entries: CatalogEntry[] = [];
+
+  for (const release of appReleases) {
+    const ipaAsset = release.assets.find((asset) => asset.name.toLowerCase().endsWith(".ipa"));
+    if (!ipaAsset) continue;
+
+    const metaAsset = release.assets.find((asset) => asset.name === "metadata.json");
+    let meta: Partial<ReleaseMetadata> = {};
+    if (metaAsset) {
+      const metaRes = await fetch(metaAsset.browser_download_url, {
+        headers: { "User-Agent": "ipa-signer" },
+        redirect: "follow",
+      });
+      if (metaRes.ok) {
+        meta = (await metaRes.json()) as Partial<ReleaseMetadata>;
+      }
+    }
+
+    const tagMatch = release.tag_name.match(/^(.+)-v(.+)$/);
+    const fallbackAppId = tagMatch?.[1] ?? release.tag_name;
+    const fallbackVersion = tagMatch?.[2] ?? "1.0.0";
+
+    entries.push({
+      releaseId: release.id,
+      tag: release.tag_name,
+      draft: false,
+      appId: meta.id || fallbackAppId,
+      name: meta.name || release.name || fallbackAppId,
+      version: meta.version || fallbackVersion,
+      bundleId: meta.bundleId || `com.local.${fallbackAppId}`,
+      bundleVersion: meta.bundleVersion || meta.version || fallbackVersion,
+      ipaAssetId: ipaAsset.id,
+      ipaDownloadUrl: ipaAsset.browser_download_url,
+      ipaFileName: meta.ipaFileName || ipaAsset.name,
+      ipaSizeBytes: meta.ipaSizeBytes || ipaAsset.size,
+      signedAt: meta.signedAt || release.published_at || release.created_at,
+      upstreamUrl: meta.upstreamUrl,
+    });
+  }
+
+  entries.sort((a, b) => new Date(b.signedAt).getTime() - new Date(a.signedAt).getTime());
+
+  let catalogRelease = all.find((release) => release.tag_name === "catalog");
+  if (!catalogRelease) {
+    catalogRelease = await githubApi<GitHubReleaseRecord>(`/repos/${repo}/releases`, token, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        tag_name: "catalog",
+        name: "Signed IPA Catalog",
+        body: "Auto-generated JSON index used by the Cloudflare Worker.",
+        draft: false,
+        prerelease: false,
+      }),
+    });
+  } else {
+    const oldAsset = catalogRelease.assets.find((asset) => asset.name === "catalog.json");
+    if (oldAsset) {
+      await githubApi<void>(`/repos/${repo}/releases/assets/${oldAsset.id}`, token, {
+        method: "DELETE",
+      });
+    }
+  }
+
+  const uploadBase = catalogRelease.upload_url.replace(/\{[^}]+\}$/, "");
+  const uploadRes = await fetch(`${uploadBase}?name=catalog.json`, {
+    method: "POST",
+    headers: {
+      Accept: "application/vnd.github+json",
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+      "User-Agent": "ipa-signer",
+    },
+    body: JSON.stringify({ updatedAt: new Date().toISOString(), releases: entries }, null, 2),
+  });
+  if (!uploadRes.ok) {
+    throw new Error(`Failed to upload catalog.json (${uploadRes.status}): ${await uploadRes.text()}`);
+  }
+  console.log(`Updated catalog.json with ${entries.length} release(s).`);
+}
+
 async function main(): Promise<void> {
   const configPath = resolve(process.env.APPS_CONFIG ?? "apps.json");
   const rawConfig = JSON.parse(await readFile(configPath, "utf8"));
@@ -306,6 +417,9 @@ async function main(): Promise<void> {
       console.log(`Publishing ${releaseDraft ? "draft " : ""}release ${tag}...`);
       await createReleaseAndUpload(repo!, token!, releaseDraft, tag, metadata, signedIpaPath);
       await pruneOldReleases(repo!, app.id, config.keepReleasesPerApp, token!);
+      if (!releaseDraft) {
+        await updatePublicCatalog(repo!, token!);
+      }
       console.log(`Done: ${tag}`);
     }
   } finally {

@@ -95,6 +95,24 @@ async function buildDisplayItems(
 
 export function createWorkerHandler(fetchImpl: typeof fetch = fetch) {
   return async function handleRequest(request: Request, env: WorkerEnv): Promise<Response> {
+    try {
+      return await routeRequest(request, env, fetchImpl);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unexpected upstream error";
+      console.error("Worker request failed:", message);
+      return new Response(`Upstream error: ${message}`, {
+        status: 502,
+        headers: securityHeaders("text/plain; charset=utf-8"),
+      });
+    }
+  };
+}
+
+async function routeRequest(
+  request: Request,
+  env: WorkerEnv,
+  fetchImpl: typeof fetch,
+): Promise<Response> {
     const url = new URL(request.url);
     const title = env.SITE_TITLE || "Personal IPA Installer";
     const isSecure = url.protocol === "https:";
@@ -358,7 +376,6 @@ export function createWorkerHandler(fetchImpl: typeof fetch = fetch) {
       status: 404,
       headers: securityHeaders("text/plain; charset=utf-8"),
     });
-  };
 }
 
 export default {
