@@ -281,7 +281,7 @@ describe("Cloudflare Worker OTA flow", () => {
     expect(home.status).toBe(200);
     const html = await home.text();
     expect(html).toContain("Demo &amp; Friends");
-    expect(html).toContain("v2.1.0");
+    expect(html).toContain("Version 2.1.0");
 
     const itmsMatch = html.match(/itms-services:\/\/\?action=download-manifest&amp;url=([^"]+)/);
     expect(itmsMatch).not.toBeNull();

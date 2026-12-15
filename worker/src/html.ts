@@ -6,6 +6,13 @@ export interface AppDisplayItem {
   ipaHref: string;
 }
 
+export interface PageContext {
+  title: string;
+  origin: string;
+  repoUrl: string;
+  hasAuth: boolean;
+}
+
 function escapeHtml(value: string): string {
   return value
     .replace(/&/g, "&amp;")
@@ -22,126 +29,795 @@ function formatBytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
+const MONTHS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sept",
+  "Oct",
+  "Nov",
+  "Dec",
+];
+
 function formatDate(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
-  return date.toISOString().replace("T", " ").slice(0, 16) + " UTC";
+  const day = date.getUTCDate();
+  const month = MONTHS[date.getUTCMonth()] ?? "";
+  const year = date.getUTCFullYear();
+  return `${day} ${month} ${year}`;
 }
 
-const BASE_STYLES = `
-:root { color-scheme: light dark; }
+function appMonogram(name: string): string {
+  const words = name
+    .trim()
+    .split(/\s+/)
+    .map((word) => word.replace(/[^A-Za-z0-9]/g, ""))
+    .filter(Boolean);
+  if (words.length >= 2) {
+    return `${words[0]![0] ?? ""}${words[1]![0] ?? ""}`.toUpperCase();
+  }
+  return (words[0] ?? name.trim()).slice(0, 2).toUpperCase() || "IP";
+}
+
+const FRAMES_SVG = `<svg class="mark" viewBox="0 0 48 48" width="38" height="38" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" d="M24 2.5 42.62 13.25 29.71 34.45M42.62 13.25 42.62 34.75 17.81 34.17M42.62 34.75 24 45.5 12.09 23.72M24 45.5 5.38 34.75 18.29 13.55M5.38 34.75 5.38 13.25 30.19 13.83M5.38 13.25 24 2.5 35.91 24.28"/></svg>`;
+
+const ARROW_OUT_SVG = `<svg class="linkout" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg>`;
+
+const FAVICON_DATA_URI =
+  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='8' fill='%23101215'/%3E%3Cpath fill='none' stroke='%23c6bbfa' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round' d='M24 6 40 15.2 29 33.4M40 15.2 40 32.8 18.7 32.3M40 32.8 24 42 13.8 24.2M24 42 8 32.8 19.1 14.6M8 32.8 8 15.2 29.3 15.7M8 15.2 24 6 34.2 23.8'/%3E%3C/svg%3E";
+
+const STYLES = `
+:root {
+  color-scheme: dark;
+  --bg: #101215;
+  --surface: #1b1e23;
+  --surface-hover: #23272e;
+  --text: #f3f5fa;
+  --text-muted: #adb5c3;
+  --accent: #c6bbfa;
+  --line: #7d8698;
+  --display: "Anybody", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --sans: "Spline Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --radius: 4px;
+  --target: 44px;
+  --ease: 180ms cubic-bezier(0.17, 0.7, 0.2, 1);
+  --width: 64rem;
+  --gutter: clamp(1.25rem, 4vw, 3.5rem);
+}
+
 * { box-sizing: border-box; }
+
+html {
+  background: var(--bg);
+  scroll-behavior: smooth;
+}
+
 body {
+  display: flex;
+  flex-direction: column;
+  min-height: 100svh;
   margin: 0;
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
-  background: #0b0d12;
-  color: #f3f5f8;
-  padding: 20px 16px 48px;
+  background: var(--bg);
+  color: var(--text);
+  font: 400 1.0625rem / 1.55 var(--sans);
+  letter-spacing: 0.005em;
+  -webkit-font-smoothing: antialiased;
 }
-.wrap { max-width: 560px; margin: 0 auto; }
-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; gap: 12px; }
-h1 { font-size: 22px; margin: 0; }
-.sub { color: #9aa3b2; font-size: 13px; margin: 4px 0 0; }
-.card {
-  background: #151924;
-  border: 1px solid #262c3d;
-  border-radius: 16px;
-  padding: 16px;
-  margin-bottom: 14px;
+
+::selection {
+  background: var(--text);
+  color: var(--bg);
 }
-.row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
-.title { font-size: 18px; font-weight: 600; margin: 0; }
-.badge {
-  background: #1e293b;
-  color: #93c5fd;
-  font-size: 12px;
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+a:focus-visible,
+button:focus-visible,
+summary:focus-visible,
+input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.skip {
+  position: absolute;
+  left: -9999px;
+  top: 1rem;
+  padding: 0.75rem 1.25rem;
+  background: var(--accent);
+  color: var(--bg);
+  border-radius: var(--radius);
   font-weight: 600;
-  padding: 3px 8px;
-  border-radius: 999px;
-  white-space: nowrap;
 }
-.meta { color: #9aa3b2; font-size: 12px; margin: 8px 0 14px; line-height: 1.5; word-break: break-all; }
-.actions { display: flex; gap: 10px; flex-wrap: wrap; }
-.btn {
+
+.skip:focus {
+  left: 1rem;
+  z-index: 20;
+}
+
+.wrap {
+  width: min(100%, var(--width));
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+
+/* Header */
+.mast {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.25rem;
+  padding-block: 1.75rem;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: var(--target);
+  font: 600 1.25rem / 1 var(--display);
+  letter-spacing: -0.025em;
+}
+
+.brand .mark {
+  color: var(--text);
+  transition: transform var(--ease);
+}
+
+.brand:hover .mark {
+  transform: rotate(-6deg);
+}
+
+.mast nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.5rem;
+  font-size: 0.9375rem;
+}
+
+.mast nav a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: var(--target);
+  color: var(--text-muted);
+  transition: color var(--ease);
+}
+
+.mast nav a:hover {
+  color: var(--text);
+}
+
+.nav-action {
+  padding-inline: 0.95rem;
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text) !important;
+  font-weight: 500;
+  transition: background-color var(--ease), color var(--ease);
+}
+
+.nav-action:hover {
+  background: var(--surface-hover);
+}
+
+.nav-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  text-decoration: none;
+  min-height: var(--target);
+  padding: 0 0.95rem;
   border: 0;
-  border-radius: 12px;
-  padding: 12px 16px;
-  font-size: 15px;
-  font-weight: 600;
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text-muted);
+  font: inherit;
   cursor: pointer;
+  transition: background-color var(--ease), color var(--ease);
 }
-.btn-primary { background: #2563eb; color: #ffffff; flex: 1; }
-.btn-secondary { background: #232a3b; color: #e2e8f0; }
-.btn-ghost { background: transparent; color: #9aa3b2; border: 1px solid #2a3144; padding: 8px 12px; font-size: 13px; }
-input[type="password"] {
+
+.nav-btn:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+/* Hero */
+main {
+  flex: 1;
+}
+
+.hero {
+  padding-top: clamp(2rem, 6vw, 4.5rem);
+  padding-bottom: clamp(2.5rem, 6vw, 4.5rem);
+}
+
+.hero h1 {
+  margin: 0;
+  font: 600 clamp(2.25rem, 6vw, 4rem) / 1.08 var(--display);
+  letter-spacing: -0.04em;
+  text-wrap: balance;
+}
+
+.framed {
+  position: relative;
+  display: inline-block;
+  padding: 0.08em 0.24em 0.04em;
+  margin-inline: -0.04em;
+  color: var(--text);
+}
+
+.framed::before,
+.framed::after {
+  content: "";
+  position: absolute;
+  width: 0.34em;
+  height: 0.34em;
+  border-color: var(--accent);
+  border-style: solid;
+  pointer-events: none;
+}
+
+.framed::before {
+  top: 0;
+  left: 0;
+  border-width: 2.5px 0 0 2.5px;
+}
+
+.framed::after {
+  right: 0;
+  bottom: 0;
+  border-width: 0 2.5px 2.5px 0;
+}
+
+.hero p {
+  margin: 1.5rem 0 0;
+  max-width: 58ch;
+  color: var(--text-muted);
+  font-size: clamp(1rem, 0.95rem + 0.3vw, 1.125rem);
+  line-height: 1.6;
+}
+
+/* Surface band for builds */
+.band {
+  background: var(--surface);
+  padding-block: clamp(2.5rem, 5vw, 4rem);
+}
+
+.band-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem 1.5rem;
+  margin-bottom: 1.75rem;
+}
+
+.band-head h2 {
+  margin: 0;
+  font: 600 clamp(1.625rem, 1.3rem + 1.1vw, 2.25rem) / 1.15 var(--display);
+  letter-spacing: -0.025em;
+}
+
+.band-summary {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.9375rem;
+}
+
+.app-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.app-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 1.25rem 2rem;
+  padding: 1.25rem 1.25rem;
+  margin-inline: -1.25rem;
+  border-radius: var(--radius);
+  transition: background-color var(--ease);
+}
+
+.app-row:hover {
+  background: var(--surface-hover);
+}
+
+.app-info {
+  display: flex;
+  align-items: flex-start;
+  gap: 1.125rem;
+  min-width: 0;
+}
+
+.app-icon {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--text);
+  font: 600 1.05rem / 1 var(--display);
+  letter-spacing: -0.03em;
+}
+
+.app-icon::before,
+.app-icon::after {
+  content: "";
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  border-color: var(--accent);
+  border-style: solid;
+  opacity: 0.55;
+  transition: opacity var(--ease);
+}
+
+.app-icon::before {
+  top: 4px;
+  left: 4px;
+  border-width: 1.5px 0 0 1.5px;
+}
+
+.app-icon::after {
+  right: 4px;
+  bottom: 4px;
+  border-width: 0 1.5px 1.5px 0;
+}
+
+.app-row:hover .app-icon::before,
+.app-row:hover .app-icon::after {
+  opacity: 1;
+}
+
+.app-text {
+  min-width: 0;
+}
+
+.app-name {
+  margin: 0;
+  font: 600 clamp(1.25rem, 1.1rem + 0.45vw, 1.5rem) / 1.2 var(--display);
+  letter-spacing: -0.025em;
+}
+
+.app-meta {
+  margin: 0.35rem 0 0;
+  color: var(--text-muted);
+  font-size: 0.9375rem;
+  line-height: 1.45;
+}
+
+.app-bundle {
+  margin: 0.25rem 0 0;
+  color: var(--text-muted);
+  font: 400 0.84rem / 1.4 var(--mono);
+  letter-spacing: 0;
+  word-break: break-all;
+  opacity: 0.82;
+}
+
+.app-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: var(--target);
+  padding: 0 1.25rem;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--accent);
+  color: var(--bg);
+  font: 600 0.9375rem / 1 var(--sans);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: opacity var(--ease), transform var(--ease);
+}
+
+.action:hover {
+  opacity: 0.92;
+}
+
+.action:active {
+  transform: translateY(1px);
+}
+
+.secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--target);
+  padding: 0 0.85rem;
+  border-radius: var(--radius);
+  color: var(--text);
+  font-size: 0.9375rem;
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-underline-offset: 4px;
+  white-space: nowrap;
+  transition: background-color var(--ease), text-decoration-color var(--ease);
+}
+
+.secondary:hover {
+  background: var(--bg);
+  text-decoration-color: var(--text);
+}
+
+/* Previous builds disclosure */
+.older {
+  margin-top: 2rem;
+}
+
+.older summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: var(--target);
+  color: var(--text-muted);
+  font-size: 0.9375rem;
+  cursor: pointer;
+  list-style: none;
+}
+
+.older summary::-webkit-details-marker {
+  display: none;
+}
+
+.older summary::before {
+  content: "+";
+  display: inline-grid;
+  place-items: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--accent);
+  font: 600 0.95rem / 1 var(--mono);
+}
+
+.older[open] summary::before {
+  content: "−";
+}
+
+.older .app-list {
+  margin-top: 0.75rem;
+}
+
+/* Feed note band */
+.details-section {
+  padding-block: clamp(2.5rem, 5vw, 4rem);
+}
+
+.note {
+  background: var(--surface);
+  border-radius: var(--radius);
+  padding: clamp(1.35rem, 3vw, 2rem);
+}
+
+.note h2 {
+  margin: 0;
+  font: 600 1.25rem / 1.25 var(--display);
+  letter-spacing: -0.025em;
+}
+
+.note p {
+  margin: 0.6rem 0 0;
+  color: var(--text-muted);
+  font-size: 0.9375rem;
+  max-width: 62ch;
+}
+
+.feed-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 1.15rem;
+}
+
+.feed-url {
+  flex: 1 1 18rem;
+  min-width: 0;
+  padding: 0.7rem 0.9rem;
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--text);
+  font: 400 0.875rem / 1.4 var(--mono);
+  letter-spacing: 0;
+  overflow-x: auto;
+  white-space: nowrap;
+}
+
+.copy-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--target);
+  padding: 0 1.1rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text);
+  font: 500 0.9375rem / 1 var(--sans);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color var(--ease), border-color var(--ease);
+}
+
+.copy-btn:hover {
+  background: var(--bg);
+  border-color: var(--text);
+}
+
+.empty-state {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 1rem;
+  max-width: 60ch;
+}
+
+/* Login view */
+.login-shell {
+  padding-block: clamp(2.5rem, 8vw, 5rem);
+}
+
+.login-box {
+  max-width: 28rem;
+  background: var(--surface);
+  border-radius: var(--radius);
+  padding: clamp(1.5rem, 4vw, 2.25rem);
+}
+
+.login-box h1 {
+  margin: 0;
+  font: 600 1.75rem / 1.15 var(--display);
+  letter-spacing: -0.025em;
+}
+
+.login-box p {
+  margin: 0.65rem 0 1.5rem;
+  color: var(--text-muted);
+  font-size: 0.9375rem;
+}
+
+.field {
+  display: block;
   width: 100%;
-  padding: 12px 14px;
-  border-radius: 12px;
-  border: 1px solid #2f374d;
-  background: #0e1118;
-  color: #f3f5f8;
-  font-size: 16px;
-  margin-bottom: 12px;
+  min-height: var(--target);
+  padding: 0.7rem 0.9rem;
+  margin-bottom: 1rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--text);
+  font: 400 1rem / 1.4 var(--sans);
 }
-.error { color: #f87171; font-size: 13px; margin-bottom: 12px; }
-details { margin-top: 16px; }
-summary { color: #9aa3b2; font-size: 13px; cursor: pointer; margin-bottom: 10px; }
-.empty { color: #9aa3b2; font-size: 14px; line-height: 1.5; }
+
+.field:focus {
+  border-color: var(--accent);
+}
+
+.error-msg {
+  margin: 0 0 1rem;
+  padding: 0.75rem 0.9rem;
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: #fca5a5;
+  font-size: 0.9rem;
+}
+
+/* Footer */
+.foot {
+  padding-block: 2rem 3rem;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+
+.foot-inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+}
+
+.foot-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.25rem;
+}
+
+.foot a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  min-height: var(--target);
+  color: var(--text-muted);
+  transition: color var(--ease);
+}
+
+.foot a:hover {
+  color: var(--text);
+}
+
+@media (max-width: 44rem) {
+  .mast {
+    padding-block: 1.25rem;
+  }
+
+  .brand span {
+    font-size: 1.05rem;
+  }
+
+  .app-row {
+    grid-template-columns: 1fr;
+    padding: 1.1rem 0.85rem;
+    margin-inline: -0.85rem;
+    gap: 1rem;
+  }
+
+  .app-actions {
+    width: 100%;
+  }
+
+  .app-actions .action {
+    flex: 1 1 auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { transition: none !important; }
+  .brand:hover .mark { transform: none; }
+}
 `;
 
-export function renderLoginPage(title: string, errorMessage?: string): string {
-  return `<!doctype html>
-<html lang="en">
-<head>
+function renderHead(title: string): string {
+  return `<head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#101215" />
+  <link rel="icon" type="image/svg+xml" href="${FAVICON_DATA_URI}" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anybody:wght@600&family=Spline+Sans:wght@400;500;600&display=swap" />
   <title>${escapeHtml(title)}</title>
-  <style>${BASE_STYLES}</style>
-</head>
-<body>
-  <div class="wrap">
-    <div class="card">
-      <h1>${escapeHtml(title)}</h1>
-      <p class="sub">Enter your access key to install signed builds.</p>
-      <div style="height: 16px"></div>
-      ${errorMessage ? `<div class="error">${escapeHtml(errorMessage)}</div>` : ""}
-      <form method="POST" action="/login">
-        <input type="password" name="key" placeholder="Access key" autocomplete="current-password" required autofocus />
-        <button class="btn btn-primary" style="width: 100%" type="submit">Unlock</button>
-      </form>
+  <style>${STYLES}</style>
+</head>`;
+}
+
+function renderHeader(ctx: PageContext): string {
+  const host = (() => {
+    try {
+      return new URL(ctx.origin).host;
+    } catch {
+      return ctx.title;
+    }
+  })();
+
+  return `<header class="mast wrap">
+  <a class="brand" href="/" aria-label="${escapeHtml(host)}, home">
+    ${FRAMES_SVG}
+    <span>${escapeHtml(host)}</span>
+  </a>
+  <nav aria-label="Main">
+    <a href="https://kapadiya.net" target="_blank" rel="noopener">kapadiya.net${ARROW_OUT_SVG}</a>
+    <a href="/repo.json">Feed</a>
+    <a class="nav-action" href="${escapeHtml(ctx.repoUrl)}" target="_blank" rel="noopener">GitHub${ARROW_OUT_SVG}</a>
+    ${
+      ctx.hasAuth
+        ? `<form method="POST" action="/logout"><button class="nav-btn" type="submit">Lock</button></form>`
+        : ""
+    }
+  </nav>
+</header>`;
+}
+
+function renderFooter(ctx: PageContext): string {
+  return `<footer class="foot">
+  <div class="wrap foot-inner">
+    <span>Signed automatically with GitHub Actions and served on Cloudflare Workers.</span>
+    <div class="foot-links">
+      <a href="https://kapadiya.net" target="_blank" rel="noopener">kapadiya.net${ARROW_OUT_SVG}</a>
+      <a href="${escapeHtml(ctx.repoUrl)}" target="_blank" rel="noopener">Source${ARROW_OUT_SVG}</a>
+      <a href="/repo.json">AltStore feed</a>
     </div>
   </div>
+</footer>`;
+}
+
+export function renderLoginPage(
+  title: string,
+  errorMessage?: string,
+  ctx?: Partial<PageContext>,
+): string {
+  const pageCtx: PageContext = {
+    title,
+    origin: ctx?.origin ?? "https://ipa.kapadiya.net",
+    repoUrl: ctx?.repoUrl ?? "https://github.com/vikas5914/ipa-signer",
+    hasAuth: false,
+  };
+
+  return `<!doctype html>
+<html lang="en">
+${renderHead(title)}
+<body>
+  <a class="skip" href="#main-content">Skip to content</a>
+  ${renderHeader(pageCtx)}
+  <main id="main-content" class="wrap login-shell">
+    <div class="login-box">
+      <h1>${escapeHtml(title)}</h1>
+      <p>Enter your access key to view and install signed iOS builds.</p>
+      ${errorMessage ? `<div class="error-msg" role="alert">${escapeHtml(errorMessage)}</div>` : ""}
+      <form method="POST" action="/login">
+        <label class="skip" for="access-key">Access key</label>
+        <input id="access-key" class="field" type="password" name="key" placeholder="Access key" autocomplete="current-password" required autofocus />
+        <button class="action" style="width: 100%" type="submit">Unlock</button>
+      </form>
+    </div>
+  </main>
+  ${renderFooter(pageCtx)}
 </body>
 </html>`;
 }
 
-function renderCard(item: AppDisplayItem): string {
+function renderAppRow(item: AppDisplayItem): string {
   const { release } = item;
-  return `<article class="card">
-  <div class="row">
-    <h2 class="title">${escapeHtml(release.name)}</h2>
-    <span class="badge">v${escapeHtml(release.version)}</span>
+  const metaText = `Version ${release.version}, ${formatBytes(release.ipaSizeBytes)}, signed ${formatDate(release.signedAt)}`;
+  return `<li class="app-row">
+  <div class="app-info">
+    <div class="app-icon" aria-hidden="true">${escapeHtml(appMonogram(release.name))}</div>
+    <div class="app-text">
+      <h3 class="app-name">${escapeHtml(release.name)}</h3>
+      <p class="app-meta">${escapeHtml(metaText)}</p>
+      <p class="app-bundle">${escapeHtml(release.bundleId)}</p>
+    </div>
   </div>
-  <div class="meta">
-    Bundle: ${escapeHtml(release.bundleId)}<br />
-    Size: ${escapeHtml(formatBytes(release.ipaSizeBytes))} &middot; Signed: ${escapeHtml(formatDate(release.signedAt))}
+  <div class="app-actions">
+    <a class="action" href="${escapeHtml(item.installHref)}">Install on iPhone</a>
+    <a class="secondary" href="${escapeHtml(item.ipaHref)}">Download IPA</a>
   </div>
-  <div class="actions">
-    <a class="btn btn-primary" href="${escapeHtml(item.installHref)}">Install on iPhone</a>
-    <a class="btn btn-secondary" href="${escapeHtml(item.ipaHref)}">IPA</a>
-  </div>
-</article>`;
+</li>`;
 }
 
 export function renderAppsPage(
   title: string,
   items: AppDisplayItem[],
   hasAuth: boolean,
+  ctx?: Partial<PageContext>,
 ): string {
+  const pageCtx: PageContext = {
+    title,
+    origin: ctx?.origin ?? "https://ipa.kapadiya.net",
+    repoUrl: ctx?.repoUrl ?? "https://github.com/vikas5914/ipa-signer",
+    hasAuth,
+  };
+
   const latestByApp = new Map<string, AppDisplayItem>();
   const older: AppDisplayItem[] = [];
 
@@ -153,43 +829,81 @@ export function renderAppsPage(
     }
   }
 
-  const latestCards = Array.from(latestByApp.values()).map(renderCard).join("\n");
-  const olderSection =
+  const latestList = Array.from(latestByApp.values());
+  const newestDate = latestList[0] ? formatDate(latestList[0].release.signedAt) : null;
+  const summaryText =
+    latestList.length > 0
+      ? `${latestList.length} ${latestList.length === 1 ? "app" : "apps"}${newestDate ? `, updated ${newestDate}` : ""}`
+      : "No builds yet";
+
+  const buildsMarkup =
+    latestList.length > 0
+      ? `<ul class="app-list">
+${latestList.map(renderAppRow).join("\n")}
+</ul>`
+      : `<p class="empty-state">No signed IPA releases exist yet. Run the GitHub Actions signing workflow first.</p>`;
+
+  const olderMarkup =
     older.length > 0
-      ? `<details>
+      ? `<details class="older">
   <summary>Previous builds (${older.length})</summary>
-  ${older.map(renderCard).join("\n")}
+  <ul class="app-list">
+${older.map(renderAppRow).join("\n")}
+  </ul>
 </details>`
       : "";
 
-  const bodyContent =
-    items.length > 0
-      ? `${latestCards}\n${olderSection}`
-      : `<div class="card"><p class="empty">No signed IPA releases exist yet. Run the GitHub Actions signing workflow first.</p></div>`;
+  const feedUrl = `${pageCtx.origin}/repo.json`;
 
   return `<!doctype html>
 <html lang="en">
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>${escapeHtml(title)}</title>
-  <style>${BASE_STYLES}</style>
-</head>
+${renderHead(title)}
 <body>
-  <div class="wrap">
-    <header>
-      <div>
-        <h1>${escapeHtml(title)}</h1>
-        <p class="sub">Open in Safari on iPhone and tap Install.</p>
+  <a class="skip" href="#main-content">Skip to content</a>
+  ${renderHeader(pageCtx)}
+  <main id="main-content">
+    <section class="hero wrap">
+      <h1>Signed iOS builds, <span class="framed">ready to install</span></h1>
+      <p>I sign these apps automatically from their official releases. Open this page in Safari on iPhone, tap Install on iPhone, and accept the iOS prompt.</p>
+    </section>
+
+    <section class="band" aria-labelledby="builds-heading">
+      <div class="wrap">
+        <div class="band-head">
+          <h2 id="builds-heading">Available builds</h2>
+          <p class="band-summary">${escapeHtml(summaryText)}</p>
+        </div>
+        ${buildsMarkup}
+        ${olderMarkup}
       </div>
-      ${
-        hasAuth
-          ? `<form method="POST" action="/logout"><button class="btn btn-ghost" type="submit">Lock</button></form>`
-          : ""
-      }
-    </header>
-    ${bodyContent}
-  </div>
+    </section>
+
+    <section class="details-section wrap" aria-labelledby="feed-heading">
+      <div class="note">
+        <h2 id="feed-heading">Use with Feather or AltStore</h2>
+        <p>Copy this feed URL if you prefer installing or updating these signed builds inside Feather or AltStore.</p>
+        <div class="feed-row">
+          <code class="feed-url" id="feed-url">${escapeHtml(feedUrl)}</code>
+          <button class="copy-btn" type="button" data-copy-target="feed-url">Copy URL</button>
+        </div>
+      </div>
+    </section>
+  </main>
+  ${renderFooter(pageCtx)}
+  <script>
+    const copyBtn = document.querySelector("[data-copy-target]");
+    if (copyBtn && navigator.clipboard) {
+      copyBtn.addEventListener("click", async () => {
+        const target = document.getElementById(copyBtn.getAttribute("data-copy-target") || "");
+        if (!target) return;
+        try {
+          await navigator.clipboard.writeText(target.textContent || "");
+          copyBtn.textContent = "Copied";
+          setTimeout(() => { copyBtn.textContent = "Copy URL"; }, 1800);
+        } catch {}
+      });
+    }
+  </script>
 </body>
 </html>`;
 }

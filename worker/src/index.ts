@@ -115,6 +115,8 @@ async function routeRequest(
 ): Promise<Response> {
     const url = new URL(request.url);
     const title = env.SITE_TITLE || "Personal IPA Installer";
+    const repoUrl = `https://github.com/${env.GITHUB_OWNER}/${env.GITHUB_REPO}`;
+    const pageCtx = { title, origin: url.origin, repoUrl };
     const isSecure = url.protocol === "https:";
     const secret = getSigningSecret(env);
 
@@ -177,7 +179,7 @@ async function routeRequest(
         headers.set("Cache-Control", "no-store");
         return new Response(null, { status: 302, headers });
       }
-      return new Response(renderLoginPage(title, "Invalid access key."), {
+      return new Response(renderLoginPage(title, "Invalid access key.", pageCtx), {
         status: 401,
         headers: securityHeaders("text/html; charset=utf-8"),
       });
@@ -196,7 +198,7 @@ async function routeRequest(
         headers.set("Cache-Control", "no-store");
         return new Response(null, { status: 302, headers });
       }
-      return new Response(renderLoginPage(title, "Invalid access key."), {
+      return new Response(renderLoginPage(title, "Invalid access key.", pageCtx), {
         status: 401,
         headers: securityHeaders("text/html; charset=utf-8"),
       });
@@ -320,7 +322,7 @@ async function routeRequest(
           });
         }
       } else {
-        return new Response(renderLoginPage(title), {
+        return new Response(renderLoginPage(title, undefined, pageCtx), {
           status: 200,
           headers: securityHeaders("text/html; charset=utf-8"),
         });
@@ -366,7 +368,7 @@ async function routeRequest(
       const releases = await listSignedReleases(env, fetchImpl);
       const ttlSeconds = getOtaTtlSeconds(env);
       const items = await buildDisplayItems(url.origin, secret, ttlSeconds, releases);
-      return new Response(renderAppsPage(title, items, Boolean(env.ACCESS_KEY)), {
+      return new Response(renderAppsPage(title, items, Boolean(env.ACCESS_KEY), pageCtx), {
         status: 200,
         headers: securityHeaders("text/html; charset=utf-8"),
       });
