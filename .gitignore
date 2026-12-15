@@ -1,0 +1,11 @@
+node_modules/
+.wrangler/
+.dev.vars
+.tmp/
+certs/
+zsign/
+*.p12
+*.mobileprovision
+*.ipa
+*.zip
+.DS_Store

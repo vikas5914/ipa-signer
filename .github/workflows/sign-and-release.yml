@@ -1,0 +1,103 @@
+name: Sign and Release IPAs
+
+on:
+  schedule:
+    # Run off minute 0 to avoid peak-hour GitHub Actions schedule delays.
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+    inputs:
+      app_id:
+        description: "Optional app id from apps.json (leave empty for all enabled apps)"
+        required: false
+        default: ""
+      force:
+        description: "Re-sign and replace even if the latest release tag already exists"
+        required: false
+        type: boolean
+        default: false
+      draft:
+        description: "Create draft releases instead of public releases"
+        required: false
+        type: boolean
+        default: false
+
+concurrency:
+  group: sign-and-release
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  sign:
+    name: Check and Sign IPAs
+    runs-on: ubuntu-latest
+    # Forks never inherit secrets, and this guard skips forked repositories entirely.
+    if: github.event_name != 'pull_request' && !github.event.repository.fork
+    env:
+      ZSIGN_COMMIT: "9299685bab7ef99827e06e5dfda93af747386590"
+    steps:
+      - name: Verify required signing secrets exist
+        id: check_secrets
+        env:
+          CERT_ZIP_BASE64: ${{ secrets.CERT_ZIP_BASE64 }}
+          P12_BASE64: ${{ secrets.P12_BASE64 }}
+          MOBILEPROVISION_BASE64: ${{ secrets.MOBILEPROVISION_BASE64 }}
+        run: |
+          if [ -z "$CERT_ZIP_BASE64" ] && { [ -z "$P12_BASE64" ] || [ -z "$MOBILEPROVISION_BASE64" ]; }; then
+            echo "Signing secrets are not configured. Skipping signing job."
+            echo "has_secrets=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_secrets=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout repository
+        if: steps.check_secrets.outputs.has_secrets == 'true'
+        uses: actions/checkout@v4
+
+      - name: Setup Bun
+        if: steps.check_secrets.outputs.has_secrets == 'true'
+        uses: oven-sh/setup-bun@v2
+
+      - name: Install dependencies
+        if: steps.check_secrets.outputs.has_secrets == 'true'
+        run: bun install --frozen-lockfile || bun install
+
+      - name: Cache compiled zsign binary
+        if: steps.check_secrets.outputs.has_secrets == 'true'
+        id: cache_zsign
+        uses: actions/cache@v4
+        with:
+          path: .cache/zsign
+          key: zsign-${{ runner.os }}-${{ env.ZSIGN_COMMIT }}
+
+      - name: Build zsign from pinned commit
+        if: steps.check_secrets.outputs.has_secrets == 'true' && steps.cache_zsign.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y g++ pkg-config libssl-dev unzip
+          git clone https://github.com/zhlynn/zsign.git /tmp/zsign-src
+          git -C /tmp/zsign-src checkout "$ZSIGN_COMMIT"
+          make -C /tmp/zsign-src/build/linux -j"$(nproc)"
+          mkdir -p .cache/zsign
+          cp /tmp/zsign-src/bin/zsign .cache/zsign/zsign
+          chmod +x .cache/zsign/zsign
+
+      - name: Ensure unzip is available
+        if: steps.check_secrets.outputs.has_secrets == 'true' && steps.cache_zsign.outputs.cache-hit == 'true'
+        run: |
+          command -v unzip >/dev/null || (sudo apt-get update && sudo apt-get install -y unzip)
+
+      - name: Sign latest IPAs and publish releases
+        if: steps.check_secrets.outputs.has_secrets == 'true'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CERT_ZIP_BASE64: ${{ secrets.CERT_ZIP_BASE64 }}
+          P12_BASE64: ${{ secrets.P12_BASE64 }}
+          MOBILEPROVISION_BASE64: ${{ secrets.MOBILEPROVISION_BASE64 }}
+          P12_PASSWORD: ${{ secrets.P12_PASSWORD }}
+          ZSIGN_BIN: ${{ github.workspace }}/.cache/zsign/zsign
+          TARGET_APP: ${{ github.event.inputs.app_id || '' }}
+          FORCE_SIGN: ${{ github.event.inputs.force || 'false' }}
+          RELEASE_DRAFT: ${{ github.event.inputs.draft || 'false' }}
+        run: bun run sign

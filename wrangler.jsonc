@@ -1,0 +1,14 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "ipa-signer",
+  "main": "worker/src/index.ts",
+  "compatibility_date": "2026-04-01",
+  "workers_dev": true,
+  "vars": {
+    "GITHUB_OWNER": "vikas5914",
+    "GITHUB_REPO": "ipa-signer",
+    "OTA_TTL_SECONDS": "900",
+    "INCLUDE_DRAFTS": "false",
+    "SITE_TITLE": "Personal IPA Installer"
+  }
+}

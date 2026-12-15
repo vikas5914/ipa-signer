@@ -1,0 +1,63 @@
+name: Deploy Cloudflare Worker
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "worker/**"
+      - "wrangler.jsonc"
+      - "package.json"
+      - ".github/workflows/deploy-worker.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-worker
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Test and Deploy Worker
+    runs-on: ubuntu-latest
+    # Never run CD on pull requests or forks.
+    if: github.event_name != 'pull_request' && !github.event.repository.fork
+    steps:
+      - name: Verify Cloudflare deploy secret exists
+        id: check_secrets
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "CLOUDFLARE_API_TOKEN is not configured. Skipping Worker deploy."
+            echo "has_secrets=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_secrets=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout repository
+        if: steps.check_secrets.outputs.has_secrets == 'true'
+        uses: actions/checkout@v4
+
+      - name: Setup Bun
+        if: steps.check_secrets.outputs.has_secrets == 'true'
+        uses: oven-sh/setup-bun@v2
+
+      - name: Install dependencies
+        if: steps.check_secrets.outputs.has_secrets == 'true'
+        run: bun install --frozen-lockfile || bun install
+
+      - name: Typecheck and test
+        if: steps.check_secrets.outputs.has_secrets == 'true'
+        run: |
+          bun run typecheck
+          bun test
+
+      - name: Deploy Cloudflare Worker
+        if: steps.check_secrets.outputs.has_secrets == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: bun run deploy
