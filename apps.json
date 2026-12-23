@@ -36,6 +36,18 @@
         "assetRegex": "^Mizu-unsigned\\.ipa$",
         "includePrerelease": false
       }
+    },
+    {
+      "id": "mahoraga",
+      "name": "Mahoraga",
+      "enabled": true,
+      "removeExtensions": false,
+      "source": {
+        "type": "github-release",
+        "repo": "nanika-moe/mahoraga-mobile",
+        "assetRegex": "^Mahoraga-unsigned\\.ipa$",
+        "includePrerelease": false
+      }
     }
   ]
 }
